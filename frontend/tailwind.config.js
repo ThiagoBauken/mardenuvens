@@ -5,17 +5,18 @@ export default {
     extend: {
       colors: {
         sky: {
-          deep: '#0e1a2b',
-          mid: '#1a2b44',
-          soft: '#2b4364',
+          deep: '#081221',
+          mid: '#112036',
+          soft: '#223a5c',
         },
         cloud: {
-          DEFAULT: '#f5f7fa',
-          dim: '#cbd5e1',
+          DEFAULT: '#f4f7fb',
+          dim: '#b8c7dc',
         },
       },
       fontFamily: {
-        sans: ['system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+        sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Consolas', 'monospace'],
       },
     },
   },

@@ -1,4 +1,4 @@
-import type { ParsedForecast, HourlyData, PressureLevelData } from '../types.js';
+import type { DailyMeta, ParsedForecast, HourlyData, PressureLevelData } from '../types.js';
 import { pressureToAltitudeM } from '../analysis/meteo.js';
 
 const OPEN_METEO_BASE = 'https://api.open-meteo.com/v1/forecast';
@@ -17,6 +17,14 @@ const HOURLY_SURFACE = [
   'cloud_cover_low',
   'cloud_cover_mid',
   'cloud_cover_high',
+] as const;
+
+const DAILY_VARS = [
+  'sunrise',
+  'sunset',
+  'temperature_2m_min',
+  'temperature_2m_max',
+  'precipitation_probability_max',
 ] as const;
 
 const HOURLY_PRESSURE_BASE = [
@@ -38,6 +46,7 @@ interface OpenMeteoResponse {
   timezone: string;
   utc_offset_seconds: number;
   hourly: Record<string, Array<number | null> | string[]>;
+  daily?: Record<string, Array<number | string | null>>;
 }
 
 export class OpenMeteoError extends Error {
@@ -55,6 +64,23 @@ export interface FetchOptions {
   model?: 'ecmwf_ifs025' | 'best_match' | 'gfs_seamless';
   forecastDays?: number;
   signal?: AbortSignal;
+}
+
+export function buildForecastUrl(
+  points: Array<{ lat: number; lon: number }>,
+  options: FetchOptions = {},
+): string {
+  const params = new URLSearchParams({
+    latitude: points.map((p) => p.lat.toString()).join(','),
+    longitude: points.map((p) => p.lon.toString()).join(','),
+    hourly: buildHourlyParam(),
+    daily: DAILY_VARS.join(','),
+    wind_speed_unit: 'ms',
+    timezone: 'auto',
+    forecast_days: String(options.forecastDays ?? 7),
+    models: options.model ?? 'ecmwf_ifs025',
+  });
+  return `${OPEN_METEO_BASE}?${params.toString()}`;
 }
 
 export async function fetchForecast(
@@ -82,16 +108,7 @@ export async function fetchForecastBatch(
 ): Promise<ParsedForecast[]> {
   if (points.length === 0) return [];
 
-  const params = new URLSearchParams({
-    latitude: points.map((p) => p.lat.toString()).join(','),
-    longitude: points.map((p) => p.lon.toString()).join(','),
-    hourly: buildHourlyParam(),
-    timezone: 'auto',
-    forecast_days: String(options.forecastDays ?? 7),
-    models: options.model ?? 'ecmwf_ifs025',
-  });
-
-  const url = `${OPEN_METEO_BASE}?${params.toString()}`;
+  const url = buildForecastUrl(points, options);
 
   let response: Response;
   try {
@@ -160,10 +177,29 @@ function parseResponse(data: OpenMeteoResponse): ParsedForecast {
     });
   }
 
+  const daily: Record<string, DailyMeta> = {};
+  if (data.daily && Array.isArray(data.daily.time)) {
+    const dailyTimes = data.daily.time as Array<string | null>;
+    for (let i = 0; i < dailyTimes.length; i++) {
+      const date = dailyTimes[i];
+      if (!date) continue;
+      const sr = strAt(data.daily, 'sunrise', i);
+      const ss = strAt(data.daily, 'sunset', i);
+      daily[date] = {
+        sunrise: sr ? extractHHMM(sr) : undefined,
+        sunset: ss ? extractHHMM(ss) : undefined,
+        tempMin: dailyNumAt(data.daily, 'temperature_2m_min', i),
+        tempMax: dailyNumAt(data.daily, 'temperature_2m_max', i),
+        precipProbMax: dailyNumAt(data.daily, 'precipitation_probability_max', i),
+      };
+    }
+  }
+
   return {
     timezone: data.timezone,
     utcOffsetSeconds: data.utc_offset_seconds,
     hours,
+    daily: Object.keys(daily).length > 0 ? daily : undefined,
   };
 }
 
@@ -175,6 +211,31 @@ function numAt(
   const arr = hourly[key];
   if (!arr || typeof arr[i] !== 'number') return null;
   return arr[i] as number;
+}
+
+function dailyNumAt(
+  daily: Record<string, Array<number | string | null>>,
+  key: string,
+  i: number,
+): number | null {
+  const arr = daily[key];
+  if (!arr || typeof arr[i] !== 'number') return null;
+  return Math.round((arr[i] as number) * 10) / 10;
+}
+
+function strAt(
+  daily: Record<string, Array<number | string | null>>,
+  key: string,
+  i: number,
+): string | null {
+  const arr = daily[key];
+  if (!arr || typeof arr[i] !== 'string') return null;
+  return arr[i] as string;
+}
+
+function extractHHMM(iso: string): string {
+  const m = /T(\d{2}:\d{2})/.exec(iso);
+  return m ? m[1]! : iso;
 }
 
 /**

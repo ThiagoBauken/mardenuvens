@@ -1,16 +1,17 @@
 # Céu de Nuvens
 
-Site simples que responde uma pergunta: **vai ter mar de nuvens nessa montanha, e quando?**
+Site aberto que responde uma pergunta objetiva: **vai ter mar de nuvens nessa montanha, e quando?**
 
-Funciona pra mais de 130 destinos brasileiros (morros, picos, serras, cânions, chapadas, mirantes) cobrindo todos os 27 estados — de Cambirela a Monte Roraima, passando por Itaimbezinho, Pedra do Baú, Chapada Diamantina, Pico da Bandeira, Pico da Neblina e muito mais.
+Funciona para **154+ destinos brasileiros** (morros, picos, serras, cânions, chapadas, mirantes e tepuis) em todos os 27 estados — além de **busca livre para qualquer cidade ou pico do Brasil** via Open-Meteo Geocoding + Elevation.
 
 ## Features
 
-- **Previsão de 7 dias** com veredito (SIM/PROVÁVEL/TALVEZ/NÃO), janela horária e bullets explicativos.
-- **Comparar 2-3 destinos** lado a lado.
-- **Favoritar** destinos (localStorage).
-- **URL com hash** (`#/m/cambirela`, `#/compare/itaimbezinho,morro-pai-inacio`) para compartilhar.
-- **Relatos da comunidade**: depois que o dia passa, qualquer um pode dizer se realmente teve mar de nuvens (sem cadastro).
+- **Modo GitHub Pages 100% ao vivo (R$ 0 de servidor):** motor de inversão térmica e perfil vertical roda direto no navegador consultando **Open-Meteo (ECMWF IFS 0.25°)** em tempo real, com snapshot de destaques atualizado 4×/dia via GitHub Actions.
+- **Previsão de 7 dias + curva horária (00h–23h):** veredito (SIM/PROVÁVEL/TALVEZ/NÃO), melhor janela horária, nascer/pôr do sol, corte visual de altitude vs. base das nuvens e breakdown dos 7 fatores.
+- **Busca inteligente:** sem sensibilidade a acentos, filtro por região/estado/tipo, botão **"Perto de mim"** (geolocalização opt-in) e consulta livre de qualquer lugar do Brasil.
+- **Comparar 2–3 destinos** lado a lado com destaque automático da melhor aposta da semana.
+- **Favoritar** destinos (`localStorage`) e **compartilhar** resumo + link direto.
+- **Modo Full-Stack (Fastify + SQLite)** preservado para deploy em Docker / EasyPanel com relatos compartilhados da comunidade.
 - **Sem login, sem cookies de rastreio.**
 
 ## Como funciona
@@ -25,10 +26,14 @@ Funciona pra mais de 130 destinos brasileiros (morros, picos, serras, cânions, 
 └──────────────────┘         └──────────────────────┘
 ```
 
-- **Backend** (Fastify + TypeScript): toda a inteligência. Serve `/api/*` e, em produção, também serve os estáticos do frontend no mesmo container.
-- **Frontend** (React + Vite + Tailwind): só renderização.
-- **API meteorológica:** [Open-Meteo](https://open-meteo.com/) (gratuita, modelo ECMWF IFS 0.25°).
-- **Persistência:** SQLite via `better-sqlite3`, arquivo único em `/app/data/ceunuvens.db`.
+- **Backend** (Fastify + TypeScript): serve `/api/*`, cache SQLite e relatos comunitários quando hospedado em servidor/Docker.
+- **Frontend** (React + Vite + Tailwind): funciona em **modo híbrido** — usa `/api/*` quando há servidor ou roda o mesmo motor TypeScript diretamente no navegador (**GitHub Pages**) consultando a Open-Meteo ao vivo.
+- **APIs gratuitas (sem chave, CORS aberto):** [Open-Meteo Forecast](https://open-meteo.com/) (ECMWF IFS 0.25°, `wind_speed_unit=ms`), Open-Meteo Geocoding e Open-Meteo Elevation.
+- **Persistência:** SQLite via `better-sqlite3` no modo servidor (`/app/data/ceunuvens.db`) ou `localStorage` no modo estático.
+
+## Deploy automático no GitHub Pages
+
+O workflow `.github/workflows/deploy-pages.yml` faz build estático (`VITE_STATIC_MODE=true`, `VITE_BASE_PATH=/mardenuvens/`), pré-gera `highlights.json` real dos 154+ destinos a cada 6h e publica automaticamente em `https://thiagobauken.github.io/mardenuvens/`.
 
 ## Desenvolvimento
 

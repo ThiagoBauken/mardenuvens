@@ -14,6 +14,7 @@
     "build": "npm-run-all build:backend build:frontend",
     "build:backend": "npm --workspace backend run build",
     "build:frontend": "npm --workspace frontend run build",
+    "generate:highlights": "npx tsx scripts/generate-highlights.ts --out frontend/dist/highlights.json",
     "build:og": "node scripts/build-og-image.mjs",
     "test": "npm --workspace backend run test"
   },

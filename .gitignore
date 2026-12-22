@@ -5,6 +5,7 @@ build/
 .env.local
 .DS_Store
 *.log
+*.tsbuildinfo
 .vite/
 .cache/
 coverage/

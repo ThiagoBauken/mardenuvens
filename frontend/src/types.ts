@@ -1,5 +1,14 @@
 export type Verdict = 'SIM' | 'PROVAVEL' | 'TALVEZ' | 'NAO';
 
+export type ClimateProfile =
+  | 'subtropical-umido'
+  | 'tropical-de-altitude'
+  | 'tropical-litoraneo'
+  | 'cerrado-altitude'
+  | 'semiarido'
+  | 'equatorial-amazonico'
+  | 'subtropical-canion';
+
 export type DestinationType =
   | 'morro'
   | 'pico'
@@ -15,15 +24,67 @@ export interface MountainPublic {
   name: string;
   city: string;
   state: string;
+  lat: number;
+  lon: number;
   elevationM: number;
   type: DestinationType;
+  climate?: ClimateProfile;
   tags: string[];
+}
+
+export interface CustomPlace {
+  name: string;
+  state: string;
+  lat: number;
+  lon: number;
+  elevationM: number;
+}
+
+export interface GeocodingPlace {
+  id: number;
+  name: string;
+  admin1?: string;
+  lat: number;
+  lon: number;
+  elevationM: number;
 }
 
 export interface BestWindow {
   startLocal: string;
   endLocal: string;
   peakScore: number;
+}
+
+export interface ScoreComponents {
+  inversion: number;
+  humidityBelow: number;
+  dryAbove: number;
+  lowCover: number;
+  skyClearAloft: number;
+  wind: number;
+  baseBelow: number;
+}
+
+export interface HourlyPoint {
+  hour: number;
+  time: string;
+  score: number;
+  temp: number;
+  rh: number;
+  cloudLow: number;
+  wind: number;
+  inWindow: boolean;
+}
+
+export interface DaySun {
+  sunrise: string;
+  sunset: string;
+}
+
+export interface DaySummary {
+  tempMin: number | null;
+  tempMax: number | null;
+  precipProbMax: number | null;
 }
 
 export interface PressureLevelSnapshot {
@@ -57,11 +118,16 @@ export interface DayForecast {
   score: number;
   bestWindow: BestWindow | null;
   reasoning: string[];
+  components: ScoreComponents;
+  hourly: HourlyPoint[];
+  sun?: DaySun;
+  summary?: DaySummary;
   raw: RawMetrics;
 }
 
 export interface ForecastResponse {
   mountain: MountainPublic & { lat: number; lon: number };
+  climateDescription?: string;
   model: string;
   generatedAt: string;
   days: DayForecast[];
@@ -85,6 +151,7 @@ export interface ReportSummary {
 export interface ReportsForDateResponse {
   reports: Report[];
   summary: ReportSummary;
+  storageMode?: 'server' | 'local';
 }
 
 export interface NewReport {
@@ -102,6 +169,7 @@ export interface HighlightItem {
     verdict: Verdict;
     score: number;
     bestWindow: BestWindow | null;
+    sunrise?: string;
   };
 }
 
@@ -109,4 +177,5 @@ export interface HighlightsResponse {
   generatedAt: string;
   count: number;
   destinations: HighlightItem[];
+  source?: 'server' | 'snapshot' | 'live-sample';
 }

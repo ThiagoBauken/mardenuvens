@@ -18,6 +18,7 @@ export interface HighlightItem {
     verdict: Verdict;
     score: number;
     bestWindow: BestWindow | null;
+    sunrise?: string;
   };
 }
 
@@ -78,8 +79,17 @@ async function compute(): Promise<HighlightsResponse> {
   return response;
 }
 
+function getTodayBrtDate(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
 function pickBestDay(_mountainId: string, forecast: ForecastResponse): HighlightItem | null {
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = getTodayBrtDate();
   const candidates = forecast.days.filter(
     (d) => d.date >= todayStr && (d.verdict === 'SIM' || d.verdict === 'PROVAVEL'),
   );
@@ -97,8 +107,11 @@ function pickBestDay(_mountainId: string, forecast: ForecastResponse): Highlight
       name: forecast.mountain.name,
       city: forecast.mountain.city,
       state: forecast.mountain.state,
+      lat: forecast.mountain.lat,
+      lon: forecast.mountain.lon,
       elevationM: forecast.mountain.elevationM,
       type: forecast.mountain.type,
+      climate: forecast.mountain.climate,
       tags: forecast.mountain.tags ?? [],
     },
     bestDay: {
@@ -106,6 +119,7 @@ function pickBestDay(_mountainId: string, forecast: ForecastResponse): Highlight
       verdict: best.verdict,
       score: best.score,
       bestWindow: best.bestWindow,
+      sunrise: best.sun?.sunrise,
     },
   };
 }

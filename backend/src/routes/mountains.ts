@@ -12,8 +12,11 @@ export async function mountainsRoutes(app: FastifyInstance): Promise<void> {
       name: m.name,
       city: m.city,
       state: m.state,
+      lat: m.lat,
+      lon: m.lon,
       elevationM: m.elevationM,
       type: m.type,
+      climate: m.climate,
       tags: m.tags ?? [],
     }));
     return list;

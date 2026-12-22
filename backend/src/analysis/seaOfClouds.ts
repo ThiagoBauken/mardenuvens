@@ -3,12 +3,15 @@ import type {
   Mountain,
   PressureLevelSnapshot,
   RawMetrics,
+  ScoreComponents,
 } from '../types.js';
 import { altitudeOfLevel } from '../providers/openMeteo.js';
 import { cloudLayerScores, type CloudLayerScores } from './cloudLayer.js';
 import { inversionScore, selectLevels, type InversionResult } from './inversion.js';
 import { clamp, avg, liftedCondensationLevelM } from './meteo.js';
 import { getProfile, type ScoreWeights } from './profiles.js';
+
+export type { ScoreComponents };
 
 export interface HourlyScore {
   /** ISO local timestamp da hora avaliada. */
@@ -25,16 +28,6 @@ export interface HourlyScore {
   layers: CloudLayerScores;
   /** Snapshots dos níveis de pressão usados. */
   raw: RawMetrics;
-}
-
-export interface ScoreComponents {
-  inversion: number;
-  humidityBelow: number;
-  dryAbove: number;
-  lowCover: number;
-  skyClearAloft: number;
-  wind: number;
-  baseBelow: number;
 }
 
 /**

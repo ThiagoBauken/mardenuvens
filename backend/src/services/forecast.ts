@@ -5,6 +5,7 @@ import {
 } from '../providers/openMeteo.js';
 import { scoreAllHours } from '../analysis/seaOfClouds.js';
 import { buildDailyForecasts } from '../analysis/windowSelect.js';
+import { getProfile } from '../analysis/profiles.js';
 import { TTLCache } from '../cache.js';
 import {
   readForecastCache,
@@ -53,9 +54,14 @@ function writeCached(mountainId: string, value: ForecastResponse): void {
   writeForecastCache(mountainId, value, FORECAST_STALE_MS, FORECAST_MAX_AGE_MS);
 }
 
-function buildResponse(mountain: Mountain, parsed: ParsedForecast): ForecastResponse {
+function buildResponse(
+  mountain: Mountain,
+  parsed: ParsedForecast,
+  model: string,
+): ForecastResponse {
   const scores = scoreAllHours(parsed.hours, mountain);
-  const days = buildDailyForecasts(scores, mountain);
+  const days = buildDailyForecasts(scores, mountain, parsed.daily);
+  const profile = getProfile(mountain.climate);
   return {
     mountain: {
       id: mountain.id,
@@ -64,11 +70,13 @@ function buildResponse(mountain: Mountain, parsed: ParsedForecast): ForecastResp
       state: mountain.state,
       elevationM: mountain.elevationM,
       type: mountain.type,
+      climate: mountain.climate,
       tags: mountain.tags ?? [],
       lat: mountain.lat,
       lon: mountain.lon,
     },
-    model: 'ecmwf_ifs025',
+    climateDescription: profile.description,
+    model,
     generatedAt: new Date().toISOString(),
     days,
   };
@@ -123,16 +131,18 @@ export async function getForecastFor(mountain: Mountain): Promise<ForecastRespon
 
 async function computeSingle(mountain: Mountain): Promise<ForecastResponse> {
   let parsed: ParsedForecast;
+  let usedModel = 'ecmwf_ifs025';
   try {
     parsed = await fetchForecast(mountain.lat, mountain.lon, { model: 'ecmwf_ifs025' });
   } catch (primaryErr) {
     if (primaryErr instanceof OpenMeteoError) {
+      usedModel = 'best_match';
       parsed = await fetchForecast(mountain.lat, mountain.lon, { model: 'best_match' });
     } else {
       throw primaryErr;
     }
   }
-  const response = buildResponse(mountain, parsed);
+  const response = buildResponse(mountain, parsed, usedModel);
   writeCached(mountain.id, response);
   return response;
 }
@@ -179,7 +189,7 @@ export async function getForecastsBatch(
           const m = batch[i]!;
           const parsed = responses[i];
           if (!parsed) continue;
-          const response = buildResponse(m, parsed);
+          const response = buildResponse(m, parsed, 'ecmwf_ifs025');
           writeCached(m.id, response);
           out.set(m.id, response);
         }

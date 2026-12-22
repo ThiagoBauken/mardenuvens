@@ -1,4 +1,12 @@
-import type { BestWindow, DayForecast, Mountain, Verdict } from '../types.js';
+import type {
+  BestWindow,
+  DailyMeta,
+  DayForecast,
+  HourlyPoint,
+  Mountain,
+  ScoreComponents,
+  Verdict,
+} from '../types.js';
 import type { HourlyScore } from './seaOfClouds.js';
 import { getProfile } from './profiles.js';
 
@@ -21,11 +29,12 @@ export function groupByLocalDate(scores: HourlyScore[]): Map<string, HourlyScore
 
 /**
  * Para cada dia, encontra a melhor janela contígua dentro da janela horária
- * favorável do perfil, classifica e gera a explicação.
+ * favorável do perfil, classifica e gera a explicação + série horária.
  */
 export function buildDailyForecasts(
   scores: HourlyScore[],
   mountain: Mountain,
+  dailyMeta?: Record<string, DailyMeta>,
 ): DayForecast[] {
   const profile = getProfile(mountain.climate);
   const [winStart, winEnd] = profile.morningWindow;
@@ -43,9 +52,45 @@ export function buildDailyForecasts(
 
     const verdict = classify(peakScore);
 
-    // Hora-pico para gerar reasoning a partir dela.
+    // Hora-pico para gerar reasoning e breakdown dos componentes.
     const peakHour = pickPeakHour(inWindow.length > 0 ? inWindow : hours);
     const reasoning = peakHour ? buildReasoning(peakHour, mountain) : [];
+
+    const components: ScoreComponents = peakHour
+      ? {
+          inversion: round2(peakHour.components.inversion),
+          humidityBelow: round2(peakHour.components.humidityBelow),
+          dryAbove: round2(peakHour.components.dryAbove),
+          lowCover: round2(peakHour.components.lowCover),
+          skyClearAloft: round2(peakHour.components.skyClearAloft),
+          wind: round2(peakHour.components.wind),
+          baseBelow: round2(peakHour.components.baseBelow),
+        }
+      : emptyComponents();
+
+    const hourly: HourlyPoint[] = hours.map((h) => ({
+      hour: h.localHour,
+      time: formatLocalTime(h.time),
+      score: round2(h.score),
+      temp: h.raw.tSurface,
+      rh: h.raw.rhSurface,
+      cloudLow: h.raw.cloudCoverLow,
+      wind: h.raw.atLevel?.windSpeed ?? h.raw.windSurface,
+      inWindow: h.localHour >= winStart && h.localHour < winEnd,
+    }));
+
+    const meta = dailyMeta?.[date];
+    const sun =
+      meta?.sunrise && meta?.sunset
+        ? { sunrise: meta.sunrise, sunset: meta.sunset }
+        : undefined;
+    const summary = meta
+      ? {
+          tempMin: meta.tempMin,
+          tempMax: meta.tempMax,
+          precipProbMax: meta.precipProbMax,
+        }
+      : undefined;
 
     result.push({
       date,
@@ -53,6 +98,10 @@ export function buildDailyForecasts(
       score: round2(peakScore),
       bestWindow: best,
       reasoning,
+      components,
+      hourly,
+      sun,
+      summary,
       raw: peakHour ? peakHour.raw : emptyRaw(),
     });
   }
@@ -217,6 +266,18 @@ function addOneHour(isoLocal: string): string {
 
 function round2(v: number): number {
   return Math.round(v * 100) / 100;
+}
+
+function emptyComponents(): ScoreComponents {
+  return {
+    inversion: 0,
+    humidityBelow: 0,
+    dryAbove: 0,
+    lowCover: 0,
+    skyClearAloft: 0,
+    wind: 0,
+    baseBelow: 0,
+  };
 }
 
 function emptyRaw(): DayForecast['raw'] {

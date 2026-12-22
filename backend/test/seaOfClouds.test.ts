@@ -4,6 +4,7 @@ import { scoreHour } from '../src/analysis/seaOfClouds.js';
 import { PROFILES } from '../src/analysis/profiles.js';
 import { buildDailyForecasts } from '../src/analysis/windowSelect.js';
 import { scoreAllHours } from '../src/analysis/seaOfClouds.js';
+import { buildForecastUrl } from '../src/providers/openMeteo.js';
 
 const cambirela: Mountain = {
   id: 'cambirela',
@@ -171,5 +172,44 @@ describe('buildDailyForecasts', () => {
     const scored = scoreAllHours(hours, cambirela);
     const days = buildDailyForecasts(scored, cambirela);
     expect(days[0]!.verdict).toBe('NAO');
+  });
+
+  it('popula hourly (24h), components (7 fatores), sun e summary quando daily está presente', () => {
+    const hours: HourlyData[] = [];
+    for (let h = 0; h < 24; h++) {
+      hours.push(
+        makeHour({
+          time: `2026-04-29T${String(h).padStart(2, '0')}:00`,
+        }),
+      );
+    }
+    const scored = scoreAllHours(hours, cambirela);
+    const days = buildDailyForecasts(scored, cambirela, {
+      '2026-04-29': {
+        sunrise: '06:34',
+        sunset: '17:48',
+        tempMin: 11.2,
+        tempMax: 21.8,
+        precipProbMax: 15,
+      },
+    });
+    const day = days[0]!;
+    expect(day.hourly).toHaveLength(24);
+    expect(day.hourly[6]?.inWindow).toBe(true);
+    expect(day.hourly[15]?.inWindow).toBe(false);
+    expect(day.components.inversion).toBeGreaterThan(0.5);
+    expect(day.sun).toEqual({ sunrise: '06:34', sunset: '17:48' });
+    expect(day.summary).toEqual({ tempMin: 11.2, tempMax: 21.8, precipProbMax: 15 });
+  });
+});
+
+describe('openMeteo URL builder', () => {
+  it('inclui wind_speed_unit=ms e daily (sunrise/sunset/temperaturas/chuva)', () => {
+    const url = buildForecastUrl([{ lat: -28.1167, lon: -49.5 }], { model: 'ecmwf_ifs025' });
+    const parsed = new URL(url);
+    expect(parsed.searchParams.get('wind_speed_unit')).toBe('ms');
+    expect(parsed.searchParams.get('daily')).toContain('sunrise');
+    expect(parsed.searchParams.get('daily')).toContain('sunset');
+    expect(parsed.searchParams.get('models')).toBe('ecmwf_ifs025');
   });
 });
