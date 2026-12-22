@@ -77,16 +77,14 @@ export function getCatalogMountains(): MountainPublic[] {
   }));
 }
 
-function readLocalCache<T>(key: string): T | null {
+function readLocalCache<T>(key: string, allowStale = false): { value: T; stale: boolean } | null {
   try {
     const raw = localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { value: T; expiresAt: number };
-    if (Date.now() > parsed.expiresAt) {
-      localStorage.removeItem(key);
-      return null;
-    }
-    return parsed.value;
+    const stale = Date.now() > parsed.expiresAt;
+    if (stale && !allowStale) return null;
+    return { value: parsed.value, stale };
   } catch {
     return null;
   }
@@ -140,8 +138,8 @@ export async function fetchLiveForecastForMountain(
 
   const lsHit = readLocalCache<ForecastResponse>(FORECAST_CACHE_PREFIX + cacheKey);
   if (lsHit) {
-    memForecast.set(cacheKey, { value: lsHit, expiresAt: Date.now() + CACHE_TTL_MS });
-    return lsHit;
+    memForecast.set(cacheKey, { value: lsHit.value, expiresAt: Date.now() + CACHE_TTL_MS });
+    return lsHit.value;
   }
 
   const existing = inFlightForecast.get(cacheKey);
@@ -154,8 +152,20 @@ export async function fetchLiveForecastForMountain(
       parsed = await openMeteoFetch(mountain.lat, mountain.lon, { model: 'ecmwf_ifs025' });
     } catch (err) {
       if (err instanceof OpenMeteoError) {
-        model = 'best_match';
-        parsed = await openMeteoFetch(mountain.lat, mountain.lon, { model: 'best_match' });
+        try {
+          model = 'best_match';
+          parsed = await openMeteoFetch(mountain.lat, mountain.lon, { model: 'best_match' });
+        } catch (fallbackErr) {
+          // Modo trilha/offline: se já tínhamos uma previsão salva, devolve marcada como offline
+          const staleHit = readLocalCache<ForecastResponse>(
+            FORECAST_CACHE_PREFIX + cacheKey,
+            true,
+          );
+          if (staleHit) {
+            return { ...staleHit.value, staleOffline: true };
+          }
+          throw fallbackErr;
+        }
       } else {
         throw err;
       }
@@ -370,16 +380,23 @@ export async function fetchStaticHighlights(): Promise<HighlightsResponse> {
 
   // 2) Cache local de amostra ao vivo
   const cached = readLocalCache<HighlightsResponse>(HIGHLIGHTS_CACHE_KEY);
-  if (cached) return cached;
+  if (cached) return cached.value;
 
   // 3) Varredura ao vivo batched (1 única request HTTP para 20 picos icônicos)
   const sample = FEATURED_SAMPLE_IDS.map((id) => getMountainById(id)).filter(
     (m): m is Mountain => Boolean(m),
   );
-  const parsedList = await openMeteoFetchBatch(
-    sample.map((m) => ({ lat: m.lat, lon: m.lon })),
-    { model: 'ecmwf_ifs025' },
-  );
+  let parsedList: ParsedForecast[];
+  try {
+    parsedList = await openMeteoFetchBatch(
+      sample.map((m) => ({ lat: m.lat, lon: m.lon })),
+      { model: 'ecmwf_ifs025' },
+    );
+  } catch (err) {
+    const stale = readLocalCache<HighlightsResponse>(HIGHLIGHTS_CACHE_KEY, true);
+    if (stale) return stale.value;
+    throw err;
+  }
 
   const items: HighlightItem[] = [];
   sample.forEach((m, idx) => {

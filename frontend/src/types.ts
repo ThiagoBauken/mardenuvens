@@ -73,6 +73,7 @@ export interface HourlyPoint {
   rh: number;
   cloudLow: number;
   wind: number;
+  windDir?: number;
   inWindow: boolean;
 }
 
@@ -100,6 +101,9 @@ export interface RawMetrics {
   tdSurface: number;
   rhSurface: number;
   windSurface: number;
+  windDirectionDeg?: number;
+  summitTempC?: number;
+  feelsLikeC?: number;
   surfacePressure: number;
   cloudCover: number;
   cloudCoverLow: number;
@@ -130,6 +134,7 @@ export interface ForecastResponse {
   climateDescription?: string;
   model: string;
   generatedAt: string;
+  staleOffline?: boolean;
   days: DayForecast[];
 }
 

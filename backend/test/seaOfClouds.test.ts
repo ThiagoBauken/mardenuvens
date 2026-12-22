@@ -5,6 +5,7 @@ import { PROFILES } from '../src/analysis/profiles.js';
 import { buildDailyForecasts } from '../src/analysis/windowSelect.js';
 import { scoreAllHours } from '../src/analysis/seaOfClouds.js';
 import { buildForecastUrl } from '../src/providers/openMeteo.js';
+import { computeFeelsLikeC, windDirectionCardinal } from '../src/analysis/meteo.js';
 
 const cambirela: Mountain = {
   id: 'cambirela',
@@ -211,5 +212,31 @@ describe('openMeteo URL builder', () => {
     expect(parsed.searchParams.get('daily')).toContain('sunrise');
     expect(parsed.searchParams.get('daily')).toContain('sunset');
     expect(parsed.searchParams.get('models')).toBe('ecmwf_ifs025');
+  });
+});
+
+describe('meteo helpers (sensação térmica e direção do vento)', () => {
+  it('aplica wind chill quando faz frio com vento no cume', () => {
+    const feels = computeFeelsLikeC(5, 80, 6); // 5°C com vento ~21.6 km/h
+    expect(feels).toBeLessThan(2.5);
+  });
+
+  it('mapeia azimutes 0-360° para pontos cardeais em pt-BR', () => {
+    expect(windDirectionCardinal(0)).toBe('N');
+    expect(windDirectionCardinal(45)).toBe('NE');
+    expect(windDirectionCardinal(90)).toBe('L');
+    expect(windDirectionCardinal(135)).toBe('SE');
+    expect(windDirectionCardinal(180)).toBe('S');
+    expect(windDirectionCardinal(225)).toBe('SO');
+    expect(windDirectionCardinal(270)).toBe('O');
+    expect(windDirectionCardinal(315)).toBe('NO');
+    expect(windDirectionCardinal(360)).toBe('N');
+  });
+
+  it('popula windDirectionDeg, summitTempC e feelsLikeC no scoreHour', () => {
+    const res = scoreHour(makeHour({ wind_direction_10m: 132 }), cambirela, W);
+    expect(res.raw.windDirectionDeg).toBe(132);
+    expect(typeof res.raw.summitTempC).toBe('number');
+    expect(typeof res.raw.feelsLikeC).toBe('number');
   });
 });

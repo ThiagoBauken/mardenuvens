@@ -78,3 +78,41 @@ export function avg(...values: Array<number | undefined | null>): number {
   if (xs.length === 0) return 0;
   return xs.reduce((a, b) => a + b, 0) / xs.length;
 }
+
+/**
+ * Sensação térmica (Australian Apparent Temperature / Wind Chill em frio).
+ * Útil para alertar montanhistas sobre frio no cume com vento na madrugada.
+ */
+export function computeFeelsLikeC(
+  tempC: number,
+  rhPct: number,
+  windMs: number,
+): number {
+  if (!Number.isFinite(tempC)) return 0;
+  const wMs = Math.max(0, Number.isFinite(windMs) ? windMs : 0);
+  const wKmh = wMs * 3.6;
+
+  // Wind chill padrão (NWS / Environment Canada) quando T <= 10°C e vento >= 4.8 km/h
+  if (tempC <= 10 && wKmh >= 4.8) {
+    const vPow = Math.pow(wKmh, 0.16);
+    return 13.12 + 0.6215 * tempC - 11.37 * vPow + 0.3965 * tempC * vPow;
+  }
+
+  // Temperatura aparente de Steadman (leva em conta umidade + resfriamento pelo vento)
+  const rh = clamp(Number.isFinite(rhPct) ? rhPct : 50, 0, 100);
+  const e = (rh / 100) * 6.105 * Math.exp((17.27 * tempC) / (237.7 + tempC));
+  return tempC + 0.33 * e - 0.7 * wMs - 4.0;
+}
+
+const CARDINALS = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'] as const;
+
+/**
+ * Converte azimute meteorológico (0-360°, direção DE ONDE sopra o vento)
+ * em ponto cardeal/colateral em português.
+ */
+export function windDirectionCardinal(deg: number): string {
+  if (!Number.isFinite(deg)) return '—';
+  const norm = ((deg % 360) + 360) % 360;
+  const idx = Math.round(norm / 45) % 8;
+  return CARDINALS[idx]!;
+}

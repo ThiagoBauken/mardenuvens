@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { HighlightItem, HighlightsResponse } from '../types';
 import { fetchHighlights } from '../api';
 import { VerdictBadge, verdictBarClass } from './Verdict';
@@ -7,10 +7,13 @@ interface Props {
   onSelect: (id: string) => void;
 }
 
+type DayFilter = 'all' | 'today' | 'tomorrow' | 'weekend';
+
 export function Highlights({ onSelect }: Props): JSX.Element | null {
   const [data, setData] = useState<HighlightsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [dayFilter, setDayFilter] = useState<DayFilter>('all');
   const [statusMsg, setStatusMsg] = useState('');
   const scrollerRef = useRef<HTMLDivElement>(null);
 
@@ -31,9 +34,32 @@ export function Highlights({ onSelect }: Props): JSX.Element | null {
     };
   }, []);
 
+  const allItems = data?.destinations ?? [];
+
+  const counts = useMemo(() => {
+    let today = 0;
+    let tomorrow = 0;
+    let weekend = 0;
+    for (const item of allItems) {
+      const diff = diffFromTodayDays(item.bestDay.date);
+      if (diff === 0) today++;
+      if (diff === 1) tomorrow++;
+      if (isWeekendDate(item.bestDay.date)) weekend++;
+    }
+    return { all: allItems.length, today, tomorrow, weekend };
+  }, [allItems]);
+
+  const items = useMemo(() => {
+    if (dayFilter === 'all') return allItems;
+    return allItems.filter((item) => {
+      if (dayFilter === 'today') return diffFromTodayDays(item.bestDay.date) === 0;
+      if (dayFilter === 'tomorrow') return diffFromTodayDays(item.bestDay.date) === 1;
+      return isWeekendDate(item.bestDay.date);
+    });
+  }, [allItems, dayFilter]);
+
   if (error) return null; // falha silenciosa: catálogo segue funcionando
-  const items = data?.destinations ?? [];
-  if (!loading && items.length === 0) return null;
+  if (!loading && allItems.length === 0) return null;
 
   const scroll = (dir: -1 | 1): void => {
     const el = scrollerRef.current;
@@ -93,6 +119,45 @@ export function Highlights({ onSelect }: Props): JSX.Element | null {
       <p className="visually-hidden" role="status" aria-live="polite">
         {statusMsg}
       </p>
+
+      {!loading && allItems.length > 0 && (
+        <div
+          className="flex flex-wrap items-center gap-1.5 mb-3"
+          role="group"
+          aria-label="Filtrar destaques por janela de data"
+        >
+          {(
+            [
+              { key: 'all', label: 'Todos', count: counts.all },
+              { key: 'today', label: 'Hoje', count: counts.today },
+              { key: 'tomorrow', label: 'Amanhã', count: counts.tomorrow },
+              { key: 'weekend', label: 'Fim de semana', count: counts.weekend },
+            ] as const
+          ).map((tab) => {
+            const active = dayFilter === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                aria-pressed={active}
+                disabled={tab.count === 0 && tab.key !== 'all'}
+                onClick={() => {
+                  setDayFilter(tab.key);
+                  scrollerRef.current?.scrollTo({ left: 0 });
+                }}
+                className={`min-h-[28px] px-2.5 py-1 rounded-full text-xs font-medium border transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                  active
+                    ? 'bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
+                    : 'bg-sky-mid/50 border-sky-soft/50 text-cloud-dim hover:text-cloud'
+                }`}
+              >
+                {tab.label}{' '}
+                <span className="font-mono text-[11px] opacity-80">({tab.count})</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {loading ? (
         <div>
@@ -210,10 +275,24 @@ function HighlightCard({
 
 const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
-function isSameDayAsToday(iso: string): boolean {
+function diffFromTodayDays(iso: string): number {
+  const [y, m, d] = iso.split('-').map(Number);
+  if (!y || !m || !d) return 999;
+  const date = new Date(y, m - 1, d);
   const today = new Date();
-  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  return iso === todayStr;
+  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((date.getTime() - startOfToday.getTime()) / (24 * 60 * 60 * 1000));
+}
+
+function isWeekendDate(iso: string): boolean {
+  const [y, m, d] = iso.split('-').map(Number);
+  if (!y || !m || !d) return false;
+  const dow = new Date(y, m - 1, d).getDay();
+  return dow === 0 || dow === 6;
+}
+
+function isSameDayAsToday(iso: string): boolean {
+  return diffFromTodayDays(iso) === 0;
 }
 
 function formatDayLabel(iso: string): string {

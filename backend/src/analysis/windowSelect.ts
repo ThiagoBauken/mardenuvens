@@ -76,6 +76,7 @@ export function buildDailyForecasts(
       rh: h.raw.rhSurface,
       cloudLow: h.raw.cloudCoverLow,
       wind: h.raw.atLevel?.windSpeed ?? h.raw.windSurface,
+      windDir: h.raw.windDirectionDeg,
       inWindow: h.localHour >= winStart && h.localHour < winEnd,
     }));
 

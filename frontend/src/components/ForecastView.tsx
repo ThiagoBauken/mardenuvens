@@ -4,6 +4,7 @@ import { fetchCustomForecast, fetchForecast } from '../api';
 import { ScoreRing, VerdictBadge, verdictBarClass } from './Verdict';
 import { HourlyChart } from './HourlyChart';
 import { AltitudeDiagram } from './AltitudeDiagram';
+import { HikingPrepCard } from './HikingPrepCard';
 import { ReportsPanel } from './ReportsPanel';
 import { FavoriteStar } from './FavoriteStar';
 import { useDocumentMeta, useDocumentTitle } from '../lib/useDocumentTitle';
@@ -192,6 +193,16 @@ export function ForecastView({ mountainId, customPlace, onBack }: Props): JSX.El
             )}
           </header>
 
+          {data.staleOffline && (
+            <div
+              role="status"
+              className="rounded-xl border border-amber-400/45 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200"
+            >
+              <strong>Modo offline (sem sinal):</strong> exibindo a última previsão salva neste
+              dispositivo ({new Date(data.generatedAt).toLocaleString('pt-BR')}).
+            </div>
+          )}
+
           {/* Seletor dos próximos 7 dias */}
           <section aria-label="Selecionar dia da previsão">
             <h2 className="text-xs font-bold tracking-widest text-cloud-dim/80 uppercase mb-2">
@@ -343,6 +354,9 @@ function DayDetailCard({
           components={day.components}
         />
       )}
+
+      {/* Preparo de subida: sensação térmica, bússola do vento e hora de saída */}
+      <HikingPrepCard day={day} elevationM={elevationM} />
 
       {/* Disclosure acessível para variáveis brutas + perfil vertical */}
       <details className="modern-details border-t border-sky-soft/35 pt-4">

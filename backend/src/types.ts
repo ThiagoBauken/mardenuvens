@@ -70,6 +70,7 @@ export interface HourlyPoint {
   rh: number;
   cloudLow: number;
   wind: number;
+  windDir?: number;
   inWindow: boolean;
 }
 
@@ -110,6 +111,9 @@ export interface RawMetrics {
   tdSurface: number;
   rhSurface: number;
   windSurface: number;
+  windDirectionDeg?: number;
+  summitTempC?: number;
+  feelsLikeC?: number;
   surfacePressure: number;
   cloudCover: number;
   cloudCoverLow: number;
@@ -144,6 +148,7 @@ export interface HourlyData {
   dew_point_2m: number;
   relative_humidity_2m: number;
   wind_speed_10m: number;
+  wind_direction_10m?: number;
   surface_pressure: number;
   cloud_cover: number;
   cloud_cover_low: number;

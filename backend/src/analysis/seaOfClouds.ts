@@ -8,7 +8,7 @@ import type {
 import { altitudeOfLevel } from '../providers/openMeteo.js';
 import { cloudLayerScores, type CloudLayerScores } from './cloudLayer.js';
 import { inversionScore, selectLevels, type InversionResult } from './inversion.js';
-import { clamp, avg, liftedCondensationLevelM } from './meteo.js';
+import { clamp, avg, liftedCondensationLevelM, computeFeelsLikeC } from './meteo.js';
 import { getProfile, type ScoreWeights } from './profiles.js';
 
 export type { ScoreComponents };
@@ -87,11 +87,21 @@ export function scoreHour(
     1,
   );
 
+  const summitTemp = at?.temperature ?? hour.temperature_2m;
+  const summitRh = at?.relativeHumidity ?? hour.relative_humidity_2m;
+  const feelsLike = computeFeelsLikeC(summitTemp, summitRh, windAtCume);
+
   const raw: RawMetrics = {
     tSurface: round(hour.temperature_2m, 1),
     tdSurface: round(hour.dew_point_2m, 1),
     rhSurface: round(hour.relative_humidity_2m, 0),
     windSurface: round(hour.wind_speed_10m, 1),
+    windDirectionDeg:
+      typeof hour.wind_direction_10m === 'number' && Number.isFinite(hour.wind_direction_10m)
+        ? Math.round(hour.wind_direction_10m)
+        : undefined,
+    summitTempC: round(summitTemp, 1),
+    feelsLikeC: round(feelsLike, 1),
     surfacePressure: round(hour.surface_pressure, 0),
     cloudCover: round(hour.cloud_cover, 0),
     cloudCoverLow: round(hour.cloud_cover_low, 0),

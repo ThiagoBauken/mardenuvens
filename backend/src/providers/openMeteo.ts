@@ -168,6 +168,7 @@ function parseResponse(data: OpenMeteoResponse): ParsedForecast {
       dew_point_2m: numAt(data.hourly, 'dew_point_2m', i) ?? Number.NaN,
       relative_humidity_2m: numAt(data.hourly, 'relative_humidity_2m', i) ?? 0,
       wind_speed_10m: numAt(data.hourly, 'wind_speed_10m', i) ?? 0,
+      wind_direction_10m: numAt(data.hourly, 'wind_direction_10m', i) ?? undefined,
       surface_pressure: numAt(data.hourly, 'surface_pressure', i) ?? 1013,
       cloud_cover: numAt(data.hourly, 'cloud_cover', i) ?? 0,
       cloud_cover_low: numAt(data.hourly, 'cloud_cover_low', i) ?? 0,
