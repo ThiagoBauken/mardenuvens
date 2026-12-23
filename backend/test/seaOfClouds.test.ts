@@ -239,4 +239,20 @@ describe('meteo helpers (sensação térmica e direção do vento)', () => {
     expect(typeof res.raw.summitTempC).toBe('number');
     expect(typeof res.raw.feelsLikeC).toBe('number');
   });
+
+  it('soma gridElevationM (MSL) à base de nuvens e sinaliza fogRisk quando base coincide com cume úmido', () => {
+    const res = scoreHour(
+      makeHour({
+        gridElevationM: 800,
+        temperature_2m: 12.6,
+        dew_point_2m: 12.0, // LCL ~75m -> base MSL ~875m (cume do Cambirela = 880m!)
+        relative_humidity_2m: 96,
+      }),
+      cambirela,
+      W,
+    );
+    expect(res.raw.cloudBaseEstM).toBeGreaterThanOrEqual(870);
+    expect(res.raw.cloudBaseEstM).toBeLessThanOrEqual(885);
+    expect(res.raw.fogRisk).toBe(true);
+  });
 });

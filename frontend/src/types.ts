@@ -111,6 +111,7 @@ export interface RawMetrics {
   cloudCoverHigh: number;
   cloudBaseEstM: number;
   lclM: number;
+  fogRisk?: boolean;
   belowLevel: PressureLevelSnapshot | null;
   atLevel: PressureLevelSnapshot | null;
   aboveLevel: PressureLevelSnapshot | null;

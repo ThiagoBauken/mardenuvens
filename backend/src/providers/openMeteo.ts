@@ -45,6 +45,7 @@ function buildHourlyParam(): string {
 interface OpenMeteoResponse {
   timezone: string;
   utc_offset_seconds: number;
+  elevation?: number;
   hourly: Record<string, Array<number | null> | string[]>;
   daily?: Record<string, Array<number | string | null>>;
 }
@@ -139,6 +140,10 @@ export async function fetchForecastBatch(
 function parseResponse(data: OpenMeteoResponse): ParsedForecast {
   const times = (data.hourly.time ?? []) as string[];
   const hours: HourlyData[] = [];
+  const gridElevationM =
+    typeof data.elevation === 'number' && Number.isFinite(data.elevation)
+      ? Math.max(0, Math.round(data.elevation))
+      : undefined;
 
   for (let i = 0; i < times.length; i++) {
     const time = times[i];
@@ -174,6 +179,7 @@ function parseResponse(data: OpenMeteoResponse): ParsedForecast {
       cloud_cover_low: numAt(data.hourly, 'cloud_cover_low', i) ?? 0,
       cloud_cover_mid: numAt(data.hourly, 'cloud_cover_mid', i) ?? 0,
       cloud_cover_high: numAt(data.hourly, 'cloud_cover_high', i) ?? 0,
+      gridElevationM,
       pressureLevels,
     });
   }

@@ -109,6 +109,9 @@ export function scoreHour(
     cloudCoverHigh: round(hour.cloud_cover_high, 0),
     cloudBaseEstM: round(layers.cloudBaseM, 0),
     lclM: round(liftedCondensationLevelM(hour.temperature_2m, hour.dew_point_2m), 0),
+    fogRisk:
+      Math.abs(layers.cloudBaseM - mountain.elevationM) <= 120 &&
+      (hour.relative_humidity_2m >= 92 || (at?.relativeHumidity ?? 0) >= 92),
     belowLevel: snapshotOf(below),
     atLevel: snapshotOf(at),
     aboveLevel: snapshotOf(above),

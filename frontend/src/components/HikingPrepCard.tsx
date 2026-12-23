@@ -95,6 +95,14 @@ export function HikingPrepCard({ day, elevationM }: Props): JSX.Element {
     });
   }
 
+  if (day.raw.fogRisk) {
+    tips.push({
+      icon: '🌫',
+      text: 'Neblina rente ao cume: a base das nuvens coincide com a altitude do pico — a visibilidade pode abrir e fechar rapidamente.',
+      tone: 'warn',
+    });
+  }
+
   if (day.summary?.precipProbMax != null && day.summary.precipProbMax >= 50) {
     tips.push({
       icon: '🌧',

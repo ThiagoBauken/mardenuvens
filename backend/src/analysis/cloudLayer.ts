@@ -20,7 +20,13 @@ export function cloudLayerScores(
   hour: HourlyData,
   elevationM: number,
 ): CloudLayerScores {
-  const cloudBaseM = estimateCloudBaseM(hour.temperature_2m, hour.dew_point_2m);
+  const lclAglM = estimateCloudBaseM(hour.temperature_2m, hour.dew_point_2m);
+  // Se a grade Open-Meteo informou a altitude do solo, converte LCL (AGL) para altitude MSL
+  // aproximada, evitando superestimar cumes quando a superfície já está em planalto elevado.
+  const cloudBaseM =
+    typeof hour.gridElevationM === 'number' && Number.isFinite(hour.gridElevationM)
+      ? Math.max(0, hour.gridElevationM + lclAglM)
+      : lclAglM;
 
   // Cobertura de nuvens baixas: 0% → 0; 60%+ → 1 (mais permissivo)
   const lowCover = clamp(hour.cloud_cover_low / 60, 0, 1);

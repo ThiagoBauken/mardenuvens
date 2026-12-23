@@ -121,6 +121,7 @@ export interface RawMetrics {
   cloudCoverHigh: number;
   cloudBaseEstM: number;
   lclM: number;
+  fogRisk?: boolean;
   belowLevel: PressureLevelSnapshot | null;
   atLevel: PressureLevelSnapshot | null;
   aboveLevel: PressureLevelSnapshot | null;
@@ -154,6 +155,7 @@ export interface HourlyData {
   cloud_cover_low: number;
   cloud_cover_mid: number;
   cloud_cover_high: number;
+  gridElevationM?: number;
   pressureLevels: Record<number, PressureLevelData>;
 }
 

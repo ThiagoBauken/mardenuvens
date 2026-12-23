@@ -2,18 +2,21 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { HighlightItem, HighlightsResponse } from '../types';
 import { fetchHighlights } from '../api';
 import { VerdictBadge, verdictBarClass } from './Verdict';
+import { BrazilMap } from './BrazilMap';
 
 interface Props {
   onSelect: (id: string) => void;
 }
 
 type DayFilter = 'all' | 'today' | 'tomorrow' | 'weekend';
+type ViewMode = 'cards' | 'map';
 
 export function Highlights({ onSelect }: Props): JSX.Element | null {
   const [data, setData] = useState<HighlightsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [dayFilter, setDayFilter] = useState<DayFilter>('all');
+  const [viewMode, setViewMode] = useState<ViewMode>('cards');
   const [statusMsg, setStatusMsg] = useState('');
   const scrollerRef = useRef<HTMLDivElement>(null);
 
@@ -96,23 +99,60 @@ export function Highlights({ onSelect }: Props): JSX.Element | null {
           <p className="text-xs text-cloud-dim/70 mt-0.5">{sourceHint}</p>
         </div>
 
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => scroll(-1)}
-            aria-label="Ver destaques anteriores"
-            className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg bg-sky-mid/80 hover:bg-sky-soft/60 border border-sky-soft/70 text-cloud-dim hover:text-cloud transition-colors"
-          >
-            <span aria-hidden="true">‹</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => scroll(1)}
-            aria-label="Ver próximos destaques"
-            className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg bg-sky-mid/80 hover:bg-sky-soft/60 border border-sky-soft/70 text-cloud-dim hover:text-cloud transition-colors"
-          >
-            <span aria-hidden="true">›</span>
-          </button>
+        <div className="flex items-center gap-2">
+          {!loading && allItems.length > 0 && (
+            <div
+              className="inline-flex rounded-lg border border-sky-soft/70 bg-sky-mid/70 p-0.5 text-xs"
+              role="group"
+              aria-label="Modo de visualização dos destaques"
+            >
+              <button
+                type="button"
+                aria-pressed={viewMode === 'cards'}
+                onClick={() => setViewMode('cards')}
+                className={`min-h-[30px] px-2.5 rounded-md font-medium transition-colors ${
+                  viewMode === 'cards'
+                    ? 'bg-sky-400/25 text-white'
+                    : 'text-cloud-dim hover:text-cloud'
+                }`}
+              >
+                Cartões
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === 'map'}
+                onClick={() => setViewMode('map')}
+                className={`min-h-[30px] px-2.5 rounded-md font-medium transition-colors ${
+                  viewMode === 'map'
+                    ? 'bg-sky-400/25 text-white'
+                    : 'text-cloud-dim hover:text-cloud'
+                }`}
+              >
+                Mapa Brasil
+              </button>
+            </div>
+          )}
+
+          {viewMode === 'cards' && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => scroll(-1)}
+                aria-label="Ver destaques anteriores"
+                className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg bg-sky-mid/80 hover:bg-sky-soft/60 border border-sky-soft/70 text-cloud-dim hover:text-cloud transition-colors"
+              >
+                <span aria-hidden="true">‹</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => scroll(1)}
+                aria-label="Ver próximos destaques"
+                className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg bg-sky-mid/80 hover:bg-sky-soft/60 border border-sky-soft/70 text-cloud-dim hover:text-cloud transition-colors"
+              >
+                <span aria-hidden="true">›</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -173,6 +213,8 @@ export function Highlights({ onSelect }: Props): JSX.Element | null {
             ))}
           </div>
         </div>
+      ) : viewMode === 'map' ? (
+        <BrazilMap items={items} onSelect={onSelect} />
       ) : (
         <div
           ref={scrollerRef}
